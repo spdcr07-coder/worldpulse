@@ -1,4 +1,3 @@
-
 const LANGUAGES = [
   "en", "ur", "pa", "zh", "de", "it", "pt",
   "ja", "ko", "hi", "fr", "es", "ar", "tr", "ru"
