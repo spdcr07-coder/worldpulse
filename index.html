@@ -101,6 +101,31 @@ footer a:hover{color:white}
 .breaking{padding:11px 4%}
 .breaking span{font-size:11px}
 }
+  /* WorldPulse Language Selector Fix */
+#languageSelector {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: 160px;
+  min-height: 45px;
+  padding: 10px;
+  background: #ffffff !important;
+  color: #172033 !important;
+  border: 2px solid #e63946 !important;
+  border-radius: 6px;
+  font-size: 15px;
+  position: relative;
+  z-index: 9999;
+}
+
+@media (max-width: 800px) {
+  #languageSelector {
+    width: 100%;
+    max-width: 100%;
+    flex-basis: 100%;
+    order: 2;
+  }
+}
 </style>
 </head>
 
