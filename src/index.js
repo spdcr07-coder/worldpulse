@@ -44,26 +44,17 @@ function extractLink(item) {
 
   return "";
 }
-
 function extractImage(item) {
-  const patterns = [
-    /<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl=["']([^"']+)["']/i,
-    /<img\b[^>]*\bsrc=["']([^"']+)["']/i,
-    /<img\b[^>]*\bdata-src=["']([^"']+)["']/i,
-    /<image\b[^>]*>[\s\S]*?<url>([\s\S]*?)<\/url>/i
-  ];
+  const match = item.match(
+    /<media:thumbnail\b[^>]*\burl=["']([^"']+)["'][^>]*\/?>/i
+  );
 
-  for (const pattern of patterns) {
-    const match = item.match(pattern);
-
-    if (match) {
-      const imageUrl = cleanText(match[1]);
-
-      if (validUrl(imageUrl)) return imageUrl;
-    }
+  if (match && match[1]) {
+    return match[1].trim();
   }
 
-  return "";
+  return null;
+
 }
 
 async function syncFeeds(env) {
