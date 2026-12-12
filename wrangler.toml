@@ -17,3 +17,7 @@ database_id = "96f166a4-bf5a-4d53-83fc-b1199eb686af"
 
 [triggers]
 crons = ["*/30 * * * *"]
+
+[ai]
+binding = "AI"
+
