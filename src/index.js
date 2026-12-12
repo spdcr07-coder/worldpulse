@@ -33,14 +33,14 @@ function validUrl(value) {
 }
 
 function extractLink(item) {
-  const normalLink = getTag(item, "link");
-  if (validUrl(normalLink)) return normalLink;
+  const link = getTag(item, "link");
+  if (validUrl(link)) return link;
 
-  const atomLink = item.match(
+  const match = item.match(
     /<link\b[^>]*href=["']([^"']+)["'][^>]*\/?>/i
   );
 
-  if (atomLink && validUrl(atomLink[1])) return atomLink[1];
+  if (match && validUrl(match[1])) return match[1];
 
   return "";
 }
@@ -48,13 +48,17 @@ function extractLink(item) {
 function extractImage(item) {
   const patterns = [
     /<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl=["']([^"']+)["']/i,
-    /<img\b[^>]*\bsrc=["']([^"']+)["']/i
+    /<img\b[^>]*\bsrc=["']([^"']+)["']/i,
+    /<img\b[^>]*\bdata-src=["']([^"']+)["']/i,
+    /<image\b[^>]*>[\s\S]*?<url>([\s\S]*?)<\/url>/i
   ];
 
   for (const pattern of patterns) {
     const match = item.match(pattern);
+
     if (match) {
       const imageUrl = cleanText(match[1]);
+
       if (validUrl(imageUrl)) return imageUrl;
     }
   }
@@ -69,6 +73,7 @@ async function syncFeeds(env) {
   ).all();
 
   let added = 0;
+  let updated = 0;
   let failed = 0;
 
   for (const source of sources.results || []) {
@@ -80,7 +85,7 @@ async function syncFeeds(env) {
 
       const response = await fetch(source.feed_url, {
         headers: {
-          "User-Agent": "WorldPulseNewsAggregator/1.0",
+          "User-Agent": "Mozilla/5.0 WorldPulseNewsAggregator/1.0",
           "Accept": "application/rss+xml, application/xml, text/xml"
         },
         redirect: "follow"
@@ -125,6 +130,9 @@ async function syncFeeds(env) {
           ? new Date().toISOString()
           : published.toISOString();
 
+        const language = source.language || "en";
+        const country = source.country || "Global";
+
         const result = await env.DB.prepare(`
           INSERT OR IGNORE INTO news
           (title, description, category, source_name,
@@ -139,12 +147,36 @@ async function syncFeeds(env) {
           link,
           imageUrl || null,
           publishedAt,
-          source.language || "en",
-          source.country || "Global"
+          language,
+          country
         ).run();
 
         if (result.meta && result.meta.changes > 0) {
           added++;
+        }
+
+        // پہلے سے موجود خبر کی معلومات بھی اپڈیٹ کریں
+        const updateResult = await env.DB.prepare(`
+          UPDATE news
+          SET
+            image_url = COALESCE(image_url, ?),
+            language = COALESCE(language, ?),
+            country = COALESCE(country, ?)
+          WHERE source_url = ?
+            AND (
+              image_url IS NULL
+              OR language IS NULL
+              OR country IS NULL
+            )
+        `).bind(
+          imageUrl || null,
+          language,
+          country,
+          link
+        ).run();
+
+        if (updateResult.meta && updateResult.meta.changes > 0) {
+          updated += updateResult.meta.changes;
         }
       }
     } catch (error) {
@@ -153,7 +185,12 @@ async function syncFeeds(env) {
     }
   }
 
-  return { success: true, added, failed };
+  return {
+    success: true,
+    added,
+    updated,
+    failed
+  };
 }
 
 export default {
@@ -197,4 +234,3 @@ export default {
     ctx.waitUntil(syncFeeds(env));
   }
 };
-
