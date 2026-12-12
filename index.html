@@ -349,7 +349,9 @@ async function loadNews() {
   emptyMessage.style.display = 'block';
 
   try {
-    const response = await fetch('/api/news');
+    const response = await fetch(
+  '/api/news?lang=' + encodeURIComponent(languageSelector.value)
+);
 
     if (!response.ok) {
       throw new Error('News API request failed');
@@ -425,10 +427,30 @@ const selectedLanguage =
 
 languageSelector.value = selectedLanguage;
 
+
+function applyLanguageSettings() {
+  const selected = languageSelector.value;
+
+  document.documentElement.lang = selected;
+
+  document.documentElement.dir =
+    ['ur', 'ar'].includes(selected) ? 'rtl' : 'ltr';
+}
+
+applyLanguageSettings();
+
 languageSelector.addEventListener('change', () => {
-  localStorage.setItem('worldpulseLanguage', languageSelector.value);
+  localStorage.setItem(
+    'worldpulseLanguage',
+    languageSelector.value
+  );
+
+  applyLanguageSettings();
+  loadNews();
 });
+
 loadNews();
+
 </script>
 
 </body>
