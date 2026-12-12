@@ -32,9 +32,40 @@ function validUrl(value) {
   }
 }
 
+function extractLink(item) {
+  const normalLink = getTag(item, "link");
+  if (validUrl(normalLink)) return normalLink;
+
+  const atomLink = item.match(
+    /<link\b[^>]*href=["']([^"']+)["'][^>]*\/?>/i
+  );
+
+  if (atomLink && validUrl(atomLink[1])) return atomLink[1];
+
+  return "";
+}
+
+function extractImage(item) {
+  const patterns = [
+    /<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl=["']([^"']+)["']/i,
+    /<img\b[^>]*\bsrc=["']([^"']+)["']/i
+  ];
+
+  for (const pattern of patterns) {
+    const match = item.match(pattern);
+    if (match) {
+      const imageUrl = cleanText(match[1]);
+      if (validUrl(imageUrl)) return imageUrl;
+    }
+  }
+
+  return "";
+}
+
 async function syncFeeds(env) {
   const sources = await env.DB.prepare(
-    "SELECT id, name, feed_url, category FROM news_sources WHERE enabled = 1"
+    `SELECT id, name, feed_url, category, language, country
+     FROM news_sources WHERE enabled = 1`
   ).all();
 
   let added = 0;
@@ -61,25 +92,34 @@ async function syncFeeds(env) {
       }
 
       const xml = await response.text();
-      const items = xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || [];
+
+      let items = xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || [];
+
+      if (items.length === 0) {
+        items = xml.match(/<entry\b[^>]*>[\s\S]*?<\/entry>/gi) || [];
+      }
 
       for (const item of items.slice(0, 15)) {
         const title = getTag(item, "title");
-        const link = getTag(item, "link");
+        const link = extractLink(item);
 
         const description =
           getTag(item, "description") ||
-          getTag(item, "content:encoded");
+          getTag(item, "summary") ||
+          getTag(item, "content:encoded") ||
+          getTag(item, "content");
 
         const date =
           getTag(item, "pubDate") ||
+          getTag(item, "published") ||
+          getTag(item, "updated") ||
           getTag(item, "dc:date");
+
+        const imageUrl = extractImage(item);
 
         if (!title || !link || !validUrl(link)) continue;
 
-        const published = date
-          ? new Date(date)
-          : new Date();
+        const published = date ? new Date(date) : new Date();
 
         const publishedAt = Number.isNaN(published.getTime())
           ? new Date().toISOString()
@@ -88,15 +128,19 @@ async function syncFeeds(env) {
         const result = await env.DB.prepare(`
           INSERT OR IGNORE INTO news
           (title, description, category, source_name,
-           source_url, published_at, status)
-          VALUES (?, ?, ?, ?, ?, ?, 'published')
+           source_url, image_url, published_at, status,
+           language, country)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?)
         `).bind(
           title.slice(0, 500),
           description.slice(0, 2000),
           source.category || "World",
           source.name,
           link,
-          publishedAt
+          imageUrl || null,
+          publishedAt,
+          source.language || "en",
+          source.country || "Global"
         ).run();
 
         if (result.meta && result.meta.changes > 0) {
@@ -109,11 +153,7 @@ async function syncFeeds(env) {
     }
   }
 
-  return {
-    success: true,
-    added,
-    failed
-  };
+  return { success: true, added, failed };
 }
 
 export default {
@@ -135,7 +175,9 @@ export default {
     if (url.pathname === "/api/news") {
       const result = await env.DB.prepare(`
         SELECT id, title, description, category,
-               source_name, source_url, published_at
+               source_name, source_url, image_url,
+               published_at, language, country,
+               translated_title, translated_description
         FROM news
         WHERE status = 'published'
         ORDER BY published_at DESC
@@ -155,3 +197,4 @@ export default {
     ctx.waitUntil(syncFeeds(env));
   }
 };
+
