@@ -1,4 +1,3 @@
-
 function cleanText(value = "") {
   return value
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, "$1")
