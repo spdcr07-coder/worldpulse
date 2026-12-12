@@ -18,6 +18,19 @@ button,input{font:inherit}
 .logo span{color:#e63946}
 .tagline{font-size:11px;color:#8490a4;margin-top:4px;letter-spacing:1px}
 .search{display:flex;gap:8px;max-width:420px;width:100%}
+  #languageSelector{
+  padding:12px;
+  border:1px solid #dce1eb;
+  border-radius:6px;
+  background:white;
+  color:#172033;
+  font-size:13px;
+  cursor:pointer;
+  max-width:160px;
+}
+@media(max-width:800px){
+  #languageSelector{max-width:100%;width:100%}
+}
 .search input{min-width:0;flex:1;padding:12px;border:1px solid #dce1eb;border-radius:6px}
 .search button{background:#e63946;color:white;border:0;padding:12px 18px;border-radius:6px;cursor:pointer}
 nav{background:#172640;color:white;padding:0 5%;display:flex;gap:26px;overflow-x:auto;white-space:nowrap}
@@ -90,7 +103,23 @@ footer a:hover{color:white}
 <div class="logo">World<span>Pulse</span></div>
 <div class="tagline">YOUR WORLD, YOUR NEWS</div>
 </div>
-
+<select id="languageSelector" aria-label="Select language">
+  <option value="en">English</option>
+  <option value="ur">اردو</option>
+  <option value="pa">ਪੰਜਾਬੀ</option>
+  <option value="zh">中文</option>
+  <option value="de">Deutsch</option>
+  <option value="it">Italiano</option>
+  <option value="pt">Português (Brasil)</option>
+  <option value="ja">日本語</option>
+  <option value="ko">한국어</option>
+  <option value="hi">हिन्दी</option>
+  <option value="fr">Français</option>
+  <option value="es">Español</option>
+  <option value="ar">العربية</option>
+  <option value="tr">Türkçe</option>
+  <option value="ru">Русский</option>
+</select>
 <div class="search">
 <input type="search" id="searchInput" placeholder="Search global news...">
 <button type="button" id="searchButton">Search</button>
@@ -340,7 +369,27 @@ document.getElementById('navigation').addEventListener('click', event => {
   selectCategory(link.dataset.category);
   document.getElementById('latest').scrollIntoView({behavior:'smooth'});
 });
+// Automatically detect browser language
+const languageSelector = document.getElementById('languageSelector');
 
+const supportedLanguages = [
+  'en', 'ur', 'pa', 'zh', 'de',
+  'it', 'pt', 'ja', 'ko', 'hi',
+  'fr', 'es', 'ar', 'tr', 'ru'
+];
+
+const savedLanguage = localStorage.getItem('worldpulseLanguage');
+const browserLanguage = navigator.language.split('-')[0];
+
+const selectedLanguage =
+  savedLanguage ||
+  (supportedLanguages.includes(browserLanguage) ? browserLanguage : 'en');
+
+languageSelector.value = selectedLanguage;
+
+languageSelector.addEventListener('change', () => {
+  localStorage.setItem('worldpulseLanguage', languageSelector.value);
+});
 loadNews();
 </script>
 
